@@ -1,0 +1,8 @@
+.next
+next-env.d.ts
+node_modules
+playwright-report
+test-results
+RoutePool PRD v2.0 - Agent-Ready Build Plan.md
+routepool_system_architecture_tech_stack.md
+db/

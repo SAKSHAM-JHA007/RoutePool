@@ -1,0 +1,20 @@
+node_modules
+.next
+.git
+data
+coverage
+playwright-report
+test-results
+.env
+.env*.local
+*.tsbuildinfo
+npm-debug.log*
+admindashboard
+company
+delboy
+driver
+publichome
+"RoutePool Motion Logo.png"
+"RoutePool PRD v2.0 - Agent-Ready Build Plan.md"
+routepool_system_architecture_tech_stack.md
+start.bat
