@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Flag, History, LayoutDashboard, Route } from 'lucide-react';
 import { RoutePoolLogo } from './RoutePoolLogo';
 import { StatusBadge } from './StatusBadge';
+import { CorridorMap } from './CorridorMap';
 import { formatIstTime } from '@/lib/time';
 import type { getDriverOverview } from '@/lib/store';
 
@@ -21,6 +22,35 @@ export function DriverPortalClient({ initial }: { initial: DriverData }) {
 
   const { driver, assignedVehicle, activeTrips, completedTrips } = initial;
   const currentTrip = activeTrips.find((t) => t.id === selectedTripId) ?? activeTrips[0] ?? null;
+  const currentTripMapZones =
+    currentTrip?.zoneLat !== null &&
+    currentTrip?.zoneLat !== undefined &&
+    currentTrip.zoneLng !== null &&
+    currentTrip.zoneLng !== undefined
+      ? [
+          {
+            id: currentTrip.zoneId,
+            code: currentTrip.zoneCode,
+            name: currentTrip.zoneName,
+            centroidLat: currentTrip.zoneLat,
+            centroidLng: currentTrip.zoneLng,
+            radiusKm: currentTrip.zoneRadiusKm,
+          },
+        ]
+      : [];
+  const currentTripMapTrips = currentTrip
+    ? [
+        {
+          id: currentTrip.id,
+          tripCode: currentTrip.tripCode,
+          zoneId: currentTrip.zoneId,
+          status: currentTrip.status,
+          totalPassengers: currentTrip.totalPassengers,
+          plannedDistanceKm: currentTrip.plannedDistanceKm,
+          pickupSequence: currentTrip.pickupSequence,
+        },
+      ]
+    : [];
 
   async function driverAction(
     tripId: string,
@@ -216,6 +246,12 @@ export function DriverPortalClient({ initial }: { initial: DriverData }) {
 
                   {/* Vertical Connected Route Timeline */}
                   <section className="flex flex-col gap-3">
+                    <CorridorMap
+                      compact
+                      zones={currentTripMapZones}
+                      hubs={[]}
+                      trips={currentTripMapTrips}
+                    />
                     <h2 className="text-sm font-bold text-slate-900">Pickup &amp; Drop Manifest</h2>
                     <div className="relative flex flex-col gap-4 pl-6">
                       <span

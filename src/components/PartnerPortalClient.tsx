@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Bus, Flag, History, LayoutDashboard, QrCode } from 'lucide-react';
 import { RoutePoolLogo } from './RoutePoolLogo';
 import { StatusBadge } from './StatusBadge';
+import { CorridorMap } from './CorridorMap';
 import { formatIstTime } from '@/lib/time';
 import type { getPartnerOverview } from '@/lib/store';
 
@@ -119,6 +120,42 @@ export function PartnerPortalClient({ initial }: { initial: PartnerData }) {
 
                   {/* Vertical Connected Route Timeline */}
                   <section className="flex flex-col gap-3">
+                    <CorridorMap
+                      compact
+                      zones={
+                        activeRide.dropLat !== null && activeRide.dropLng !== null
+                          ? [
+                              {
+                                id: activeRide.zoneId,
+                                code: activeRide.zoneCode,
+                                name: activeRide.zoneName,
+                                centroidLat: activeRide.dropLat,
+                                centroidLng: activeRide.dropLng,
+                                radiusKm: activeRide.zoneRadiusKm,
+                              },
+                            ]
+                          : []
+                      }
+                      hubs={[]}
+                      trips={[
+                        {
+                          id: activeRide.tripId,
+                          tripCode: activeRide.tripCode,
+                          zoneId: activeRide.zoneId,
+                          status: activeRide.status,
+                          pickupSequence: [
+                            {
+                              order: 1,
+                              hubName: activeRide.pickupHubName,
+                              companyName,
+                              passengers: 1,
+                              lat: activeRide.pickupLat,
+                              lng: activeRide.pickupLng,
+                            },
+                          ],
+                        },
+                      ]}
+                    />
                     <h2 className="text-sm font-bold text-slate-900">My Route Stops</h2>
                     <div className="relative flex flex-col gap-4 pl-6">
                       <span

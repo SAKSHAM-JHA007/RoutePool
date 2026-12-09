@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Info } from 'lucide-react';
+import { CorridorMap } from './CorridorMap';
 
 export function PublicRouteFinder() {
   const [hub, setHub] = useState('Whitefield EPIP Hub, Bengaluru');
@@ -12,6 +13,13 @@ export function PublicRouteFinder() {
     estimatedDistanceKm: number | null;
     zoneName: string;
     available: boolean;
+    hubLat?: number;
+    hubLng?: number;
+    zoneId?: string;
+    zoneCode?: string;
+    zoneLat?: number;
+    zoneLng?: number;
+    zoneRadiusKm?: number;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -110,6 +118,47 @@ export function PublicRouteFinder() {
           </span>
         </div>
       )}
+
+      {result?.available &&
+        result.hubLat !== undefined &&
+        result.hubLng !== undefined &&
+        result.zoneId &&
+        result.zoneCode &&
+        result.zoneLat !== undefined &&
+        result.zoneLng !== undefined && (
+          <CorridorMap
+            compact
+            zones={[
+              {
+                id: result.zoneId,
+                code: result.zoneCode,
+                name: result.zoneName,
+                centroidLat: result.zoneLat,
+                centroidLng: result.zoneLng,
+                radiusKm: result.zoneRadiusKm,
+              },
+            ]}
+            hubs={[]}
+            trips={[
+              {
+                id: `public-preview-${result.zoneId}`,
+                tripCode: 'Route Preview',
+                zoneId: result.zoneId,
+                status: 'PROPOSED',
+                plannedDistanceKm: result.estimatedDistanceKm ?? undefined,
+                pickupSequence: [
+                  {
+                    order: 1,
+                    hubName: hub.trim() || 'Bengaluru pickup reference',
+                    companyName: 'Requested route',
+                    lat: result.hubLat,
+                    lng: result.hubLng,
+                  },
+                ],
+              },
+            ]}
+          />
+        )}
 
       {result && !result.available && (
         <div className="rp-toast-enter flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">

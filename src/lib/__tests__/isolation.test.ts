@@ -130,6 +130,17 @@ describe('Multi-tenant isolation, anonymization & privacy retention', () => {
 
     const d1Overview = getDriverOverview(D1_ID);
     expect(d1Overview.activeTrips[0].manifest.length).toBeGreaterThan(0);
+    expect(d1Overview.activeTrips[0].pickupSequence[0].lat).toBeTypeOf('number');
+    expect(d1Overview.activeTrips[0].pickupSequence[0].lng).toBeTypeOf('number');
+    expect(d1Overview.activeTrips[0].zoneLat).toBeTypeOf('number');
+    expect(d1Overview.activeTrips[0].zoneLng).toBeTypeOf('number');
+
+    const partnerRide = getPartnerOverview(DELB1_UID).activeRide;
+    expect(partnerRide?.pickupLat).toBeTypeOf('number');
+    expect(partnerRide?.pickupLng).toBeTypeOf('number');
+    expect(partnerRide?.dropLat).toBeTypeOf('number');
+    expect(partnerRide?.dropLng).toBeTypeOf('number');
+    expect(partnerRide?.zoneId).toBeTruthy();
 
     expect(() =>
       updateDriverTripProgress({
@@ -144,5 +155,14 @@ describe('Multi-tenant isolation, anonymization & privacy retention', () => {
     const unknownPreview = previewPublicCorridor('Secret Hub', 'NonExistentZone');
     expect(unknownPreview.available).toBe(false);
     expect(unknownPreview.corridorsCount).toBe(0);
+
+    const publicPreview = previewPublicCorridor('Secret Hub', 'Koramangala');
+    expect(publicPreview.available).toBe(true);
+    expect(publicPreview.hubLat).toBe(12.9716);
+    expect(publicPreview.hubLng).toBe(77.7412);
+    expect(publicPreview.zoneId).toBeTruthy();
+    expect(publicPreview.zoneLat).toBeTypeOf('number');
+    expect(publicPreview.zoneLng).toBeTypeOf('number');
+    expect(JSON.stringify(publicPreview)).not.toContain('Whitefield Mother Hub');
   });
 });

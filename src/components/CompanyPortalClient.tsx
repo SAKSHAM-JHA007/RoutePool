@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { RoutePoolLogo } from './RoutePoolLogo';
 import { StatusBadge } from './StatusBadge';
+import { CorridorMap } from './CorridorMap';
 import { formatInrFromPaise, formatIstTime, todayIstDateString } from '@/lib/time';
 import type { getCompanyOverview } from '@/lib/store';
 import { downloadCsvFile } from '@/lib/utils';
@@ -388,6 +389,22 @@ export function CompanyPortalClient({ initial }: { initial: CompanyData }) {
 
             {tab === 'hubs' && (
               <section className="grid gap-10 lg:grid-cols-2">
+                <div className="lg:col-span-2">
+                  <CorridorMap
+                    compact
+                    zones={zones.map((zone) => ({
+                      id: zone.id,
+                      code: zone.code,
+                      name: zone.name,
+                      centroidLat: zone.centroidLat,
+                      centroidLng: zone.centroidLng,
+                      radiusKm: zone.radiusKm,
+                      standardDwellMins: zone.standardDwellMins,
+                    }))}
+                    hubs={hubs}
+                    trips={[]}
+                  />
+                </div>
                 <div>
                   <h2 className="mb-4 text-base font-bold text-slate-900">
                     Register Company Pickup Hub
