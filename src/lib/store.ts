@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   aggregateSavings,
@@ -35,29 +36,64 @@ import type {
   Vehicle,
 } from './types';
 
-function getStateFilePath(): string {
-  return (
-    process.env.ROUTEPOOL_STATE_FILE || path.resolve(process.cwd(), 'data', 'routepool-state.json')
-  );
+const globalForStore = globalThis as typeof globalThis & {
+  __routePoolMemState?: Map<string, RoutePoolState>;
+};
+
+function getMemCache(): Map<string, RoutePoolState> {
+  if (!globalForStore.__routePoolMemState) {
+    globalForStore.__routePoolMemState = new Map();
+  }
+  return globalForStore.__routePoolMemState;
+}
+
+export function getStateFilePath(): string {
+  if (process.env.ROUTEPOOL_STATE_FILE) {
+    return process.env.ROUTEPOOL_STATE_FILE;
+  }
+  if (process.env.VERCEL || process.env.VERCEL_ENV || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return path.join(os.tmpdir(), 'routepool-state.json');
+  }
+  return path.resolve(process.cwd(), 'data', 'routepool-state.json');
+}
+
+function isReadOnlyFsError(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return code === 'EROFS' || code === 'EACCES' || code === 'EPERM';
 }
 
 export function readState(): RoutePoolState {
   const filePath = getStateFilePath();
-  if (!fs.existsSync(filePath)) {
-    const seed = createSeedState();
-    writeState(seed);
-    return seed;
+  if (fs.existsSync(filePath)) {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    return JSON.parse(raw) as RoutePoolState;
   }
-  const raw = fs.readFileSync(filePath, 'utf8');
-  return JSON.parse(raw) as RoutePoolState;
+  if (!process.env.ROUTEPOOL_STATE_FILE) {
+    const cached = getMemCache().get(filePath);
+    if (cached) {
+      return structuredClone(cached);
+    }
+  }
+  const seed = createSeedState();
+  writeState(seed);
+  return seed;
 }
 
 export function writeState(state: RoutePoolState): void {
   const filePath = getStateFilePath();
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2), 'utf8');
-  fs.renameSync(tmpPath, filePath);
+  try {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2), 'utf8');
+    fs.renameSync(tmpPath, filePath);
+  } catch (error) {
+    if (!process.env.ROUTEPOOL_STATE_FILE && isReadOnlyFsError(error)) {
+      // ponytail: fallback to per-instance memory when serverless filesystem is read-only; upgrade to Postgres via DATABASE_URL for multi-instance persistence.
+      getMemCache().set(filePath, structuredClone(state));
+      return;
+    }
+    throw error;
+  }
 }
 
 export function resetDemoState(): RoutePoolState {

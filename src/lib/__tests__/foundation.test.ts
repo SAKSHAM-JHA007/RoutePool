@@ -1,8 +1,10 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEMO_ACCOUNTS, resolveDemoAccount } from '@/lib/demo-accounts';
 import { requireDatabaseUrl, validateEnv } from '@/lib/env';
+import { getStateFilePath, readState } from '@/lib/store';
 import { isValidYmdDate, istDateAndTimeToUtcIso } from '@/lib/time';
 import { toSafeCsvCell } from '@/lib/utils';
 
@@ -61,6 +63,24 @@ describe('Step 0 foundation & validation checks', () => {
 
     for (const account of DEMO_ACCOUNTS) {
       expect(seedSql).toContain(`'${account.username}'`);
+    }
+  });
+
+  it('uses writable tmpdir state path when VERCEL runtime env is set', () => {
+    const prevStateFile = process.env.ROUTEPOOL_STATE_FILE;
+    const prevVercel = process.env.VERCEL;
+    delete process.env.ROUTEPOOL_STATE_FILE;
+    process.env.VERCEL = '1';
+    try {
+      const resolved = getStateFilePath();
+      expect(resolved).toBe(path.join(os.tmpdir(), 'routepool-state.json'));
+      const state = readState();
+      expect(state.companies.length).toBeGreaterThan(0);
+    } finally {
+      if (prevStateFile !== undefined) process.env.ROUTEPOOL_STATE_FILE = prevStateFile;
+      else delete process.env.ROUTEPOOL_STATE_FILE;
+      if (prevVercel !== undefined) process.env.VERCEL = prevVercel;
+      else delete process.env.VERCEL;
     }
   });
 });
