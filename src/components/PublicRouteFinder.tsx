@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowRight, CheckCircle2, Info } from 'lucide-react';
-import { CorridorMap } from './CorridorMap';
+import { CorridorMap, type MapTrip, type MapZone } from './CorridorMap';
 
 export function PublicRouteFinder() {
   const [hub, setHub] = useState('Whitefield EPIP Hub, Bengaluru');
@@ -20,6 +20,7 @@ export function PublicRouteFinder() {
     zoneLat?: number;
     zoneLng?: number;
     zoneRadiusKm?: number;
+    requestedHub?: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -39,13 +40,66 @@ export function PublicRouteFinder() {
         setError(data.error ?? 'Could not check corridor');
         return;
       }
-      setResult(data);
+      setResult({ ...data, requestedHub: hub.trim() });
     } catch {
       setError('Network error while checking route preview');
     } finally {
       setLoading(false);
     }
   }
+
+  const previewMapZones = useMemo<MapZone[]>(() => {
+    if (
+      !result?.available ||
+      !result.zoneId ||
+      !result.zoneCode ||
+      result.zoneLat === undefined ||
+      result.zoneLng === undefined
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: result.zoneId,
+        code: result.zoneCode,
+        name: result.zoneName,
+        centroidLat: result.zoneLat,
+        centroidLng: result.zoneLng,
+        radiusKm: result.zoneRadiusKm,
+      },
+    ];
+  }, [result]);
+  const previewMapTrips = useMemo<MapTrip[]>(() => {
+    if (
+      !result?.available ||
+      result.hubLat === undefined ||
+      result.hubLng === undefined ||
+      !result.zoneId ||
+      result.zoneLat === undefined ||
+      result.zoneLng === undefined
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: `public-preview-${result.zoneId}`,
+        tripCode: 'Route Preview',
+        zoneId: result.zoneId,
+        status: 'PROPOSED',
+        plannedDistanceKm: result.estimatedDistanceKm ?? undefined,
+        pickupSequence: [
+          {
+            order: 1,
+            hubName: result.requestedHub || 'Bengaluru pickup reference',
+            companyName: 'Requested route',
+            lat: result.hubLat,
+            lng: result.hubLng,
+          },
+        ],
+      },
+    ];
+  }, [result]);
+  const noMapHubs = useMemo(() => [], []);
 
   return (
     <form onSubmit={handleSubmit} className="flex max-w-lg flex-col gap-3">
@@ -119,46 +173,9 @@ export function PublicRouteFinder() {
         </div>
       )}
 
-      {result?.available &&
-        result.hubLat !== undefined &&
-        result.hubLng !== undefined &&
-        result.zoneId &&
-        result.zoneCode &&
-        result.zoneLat !== undefined &&
-        result.zoneLng !== undefined && (
-          <CorridorMap
-            compact
-            zones={[
-              {
-                id: result.zoneId,
-                code: result.zoneCode,
-                name: result.zoneName,
-                centroidLat: result.zoneLat,
-                centroidLng: result.zoneLng,
-                radiusKm: result.zoneRadiusKm,
-              },
-            ]}
-            hubs={[]}
-            trips={[
-              {
-                id: `public-preview-${result.zoneId}`,
-                tripCode: 'Route Preview',
-                zoneId: result.zoneId,
-                status: 'PROPOSED',
-                plannedDistanceKm: result.estimatedDistanceKm ?? undefined,
-                pickupSequence: [
-                  {
-                    order: 1,
-                    hubName: hub.trim() || 'Bengaluru pickup reference',
-                    companyName: 'Requested route',
-                    lat: result.hubLat,
-                    lng: result.hubLng,
-                  },
-                ],
-              },
-            ]}
-          />
-        )}
+      {result?.available && previewMapZones.length > 0 && previewMapTrips.length > 0 && (
+        <CorridorMap compact zones={previewMapZones} hubs={noMapHubs} trips={previewMapTrips} />
+      )}
 
       {result && !result.available && (
         <div className="rp-toast-enter flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">

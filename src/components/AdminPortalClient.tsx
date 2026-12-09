@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
@@ -50,7 +50,25 @@ export function AdminPortalClient({ initial }: { initial: AdminData }) {
   const companyById = new Map(state.companies.map((c) => [c.id, c]));
   const hubById = new Map(state.hubs.map((h) => [h.id, h]));
   const vehicleById = new Map(state.vehicles.map((v) => [v.id, v]));
+  const vehicleTypeById = new Map(state.vehicleTypes.map((v) => [v.id, v]));
   const driverById = new Map(state.drivers.map((d) => [d.id, d]));
+  const mapTrips = useMemo(() => {
+    const vehicles = new Map(initial.state.vehicles.map((vehicle) => [vehicle.id, vehicle]));
+    const vehicleTypes = new Map(
+      initial.state.vehicleTypes.map((vehicleType) => [vehicleType.id, vehicleType]),
+    );
+    return initial.state.trips.map((trip) => {
+      const vehicle = trip.vehicleId ? vehicles.get(trip.vehicleId) : undefined;
+      const vehicleType = vehicleTypes.get(trip.vehicleTypeId);
+      return {
+        ...trip,
+        passengerCapacity:
+          vehicle?.passengerCapacity ?? vehicleType?.passengerCapacity ?? trip.totalPassengers,
+        twoWheelerCapacity:
+          vehicle?.twoWheelerCapacity ?? vehicleType?.twoWheelerCapacity ?? trip.totalTwoWheelers,
+      };
+    });
+  }, [initial.state]);
 
   async function apiPost(url: string, body: unknown, successText: string) {
     setBusy(true);
@@ -97,6 +115,18 @@ export function AdminPortalClient({ initial }: { initial: AdminData }) {
       t.tripCode.toLowerCase().includes(search.toLowerCase()) ||
       (zoneById.get(t.zoneId)?.name ?? '').toLowerCase().includes(search.toLowerCase()),
   );
+  const seenDelayTripIds = new Set<string>();
+  const activeDelayAlerts = state.tripEvents.flatMap((event) => {
+    if (!event.note.startsWith('DELAY / ISSUE:') || seenDelayTripIds.has(event.tripId)) return [];
+    const trip = state.trips.find(
+      (candidate) =>
+        candidate.id === event.tripId &&
+        ['DRIVER_ASSIGNED', 'IN_PROGRESS', 'RETURN_JOURNEY'].includes(candidate.status),
+    );
+    if (!trip) return [];
+    seenDelayTripIds.add(trip.id);
+    return [{ event, trip }];
+  });
 
   const navItems: Array<{ id: Tab; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: 'overview', label: 'Dashboard', icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -226,11 +256,62 @@ export function AdminPortalClient({ initial }: { initial: AdminData }) {
             </div>
           )}
 
+          {activeDelayAlerts.length > 0 && (
+            <section
+              aria-label="Active trip delay alerts"
+              className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-sm"
+            >
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h2 className="text-sm font-bold">Active Trip Delay Alert</h2>
+                <button
+                  type="button"
+                  onClick={() => setTab('outbox')}
+                  className="rp-btn rounded-full border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  Open Outbox &amp; Audit
+                </button>
+              </div>
+              <ul className="divide-y divide-amber-200">
+                {activeDelayAlerts.map(({ event, trip }) => {
+                  const zone = zoneById.get(trip.zoneId);
+                  const driver = trip.driverId ? driverById.get(trip.driverId) : undefined;
+                  const firstHub = trip.pickupSequence[0]?.hubName ?? 'Pickup hub';
+                  return (
+                    <li
+                      key={event.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold">
+                          {trip.tripCode} · {driver?.fullName ?? 'Driver unassigned'} · {firstHub} →{' '}
+                          {zone?.name ?? 'Delivery zone'}
+                        </p>
+                        <p className="mt-0.5 text-xs">
+                          {event.note.replace(/^DELAY \/ ISSUE:\s*/, '')}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearch(trip.tripCode);
+                          setTab('trips');
+                        }}
+                        className="rp-btn shrink-0 rounded-full bg-amber-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-900"
+                      >
+                        View trip
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
           <div key={tab} className="rp-panel-enter flex flex-col gap-8">
             {tab === 'overview' && (
               <>
                 {/* Unified Cardless Metric Strip */}
-                <section className="grid grid-cols-2 divide-y divide-slate-200 border-b border-slate-200 pb-6 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                <section className="grid grid-cols-2 divide-y divide-slate-200 border-b border-slate-200 pb-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:grid-cols-6">
                   <div className="py-2 pr-4">
                     <p className="text-xs font-medium text-slate-500">Active Shared Routes</p>
                     <p className="mt-1.5 text-3xl font-extrabold tabular-nums text-primary">
@@ -261,6 +342,25 @@ export function AdminPortalClient({ initial }: { initial: AdminData }) {
                     </p>
                     <p className="mt-1 text-xs text-secondary">Includes 18% GST</p>
                   </div>
+                  <div className="py-2 sm:px-6">
+                    <p className="text-xs font-medium text-slate-500">Solo Vehicles Removed</p>
+                    <p className="mt-1.5 text-3xl font-extrabold tabular-nums text-primary">
+                      {kpis.soloVehiclesRemoved}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Dispatched pooled riders minus shuttles
+                    </p>
+                  </div>
+                  <div className="py-2 sm:pl-6">
+                    <p className="text-xs font-medium text-slate-500">Est. CO₂ Saved (kg)</p>
+                    <p className="mt-1.5 text-3xl font-extrabold tabular-nums text-primary">
+                      {kpis.estimatedCo2SavedKg.toFixed(1)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Rack bikes × trip km × 0.057 + other removed vehicles × trip km × 0.192 kg
+                      CO₂; one way, excluding shuttle emissions.
+                    </p>
+                  </div>
                 </section>
 
                 <section className="grid grid-cols-1 gap-8 xl:grid-cols-12">
@@ -273,7 +373,7 @@ export function AdminPortalClient({ initial }: { initial: AdminData }) {
                         Live geometry across {state.hubs.length} hubs and {state.zones.length} zones
                       </p>
                     </div>
-                    <CorridorMap zones={state.zones} hubs={state.hubs} trips={state.trips} />
+                    <CorridorMap zones={state.zones} hubs={state.hubs} trips={mapTrips} />
                   </div>
 
                   <div className="flex flex-col gap-4 xl:col-span-5">
@@ -614,8 +714,15 @@ export function AdminPortalClient({ initial }: { initial: AdminData }) {
                             <StatusBadge status={t.status} />
                           </div>
                           <p className="mt-1 text-xs tabular-nums text-slate-500">
-                            {zone?.name} · {t.shiftDate} · {t.totalPassengers} riders ·{' '}
-                            {t.plannedDistanceKm} km · Est{' '}
+                            {zone?.name} · {t.shiftDate} · Riders {t.totalPassengers}/
+                            {veh?.passengerCapacity ??
+                              vehicleTypeById.get(t.vehicleTypeId)?.passengerCapacity ??
+                              '—'}{' '}
+                            · 2-Wheelers {t.totalTwoWheelers}/
+                            {veh?.twoWheelerCapacity ??
+                              vehicleTypeById.get(t.vehicleTypeId)?.twoWheelerCapacity ??
+                              '—'}{' '}
+                            racks · {t.plannedDistanceKm} km · Est{' '}
                             {formatInrFromPaise(t.estimatedTotalCostPaise)}
                           </p>
                           <p className="mt-1 text-xs text-slate-600">

@@ -38,6 +38,53 @@
   }
 }
 
+@keyframes rp-shuttle-pulse {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.75);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+.rp-shuttle-leaflet-icon {
+  border: 0 !important;
+  background: transparent !important;
+  transition: transform 100ms linear;
+}
+
+.rp-shuttle-pin {
+  position: relative;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+}
+
+.rp-shuttle-pulse {
+  position: absolute;
+  inset: 3px;
+  border-radius: 9999px;
+  background: rgb(245 158 11 / 35%);
+  animation: rp-shuttle-pulse 1.8s ease-out infinite;
+}
+
+.rp-shuttle-emoji {
+  position: relative;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  background: #fffbeb;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 30%);
+  font-size: 21px;
+}
+
 .rp-panel-enter {
   animation: rp-fade-slide 220ms cubic-bezier(0.2, 0, 0, 1) both;
 }
@@ -69,6 +116,9 @@
   }
   .rp-panel-enter,
   .rp-toast-enter {
+    animation: none;
+  }
+  .rp-shuttle-pulse {
     animation: none;
   }
   .rp-btn,

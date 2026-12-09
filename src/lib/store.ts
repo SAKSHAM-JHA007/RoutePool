@@ -136,6 +136,30 @@ function assertTripCompaniesApproved(state: RoutePoolState, tripId: string): voi
   }
 }
 
+function calculatePoolingImpact(
+  trips: Array<Pick<Trip, 'totalPassengers' | 'totalTwoWheelers' | 'plannedDistanceKm'>>,
+) {
+  const soloVehiclesRemoved = trips.reduce(
+    (total, trip) => total + Math.max(0, trip.totalPassengers - 1),
+    0,
+  );
+  const twoWheelerKm = trips.reduce((total, trip) => {
+    const removedSoloVehicles = Math.max(0, trip.totalPassengers - 1);
+    const avoidedTwoWheelers = Math.min(trip.totalTwoWheelers, removedSoloVehicles);
+    return total + avoidedTwoWheelers * trip.plannedDistanceKm;
+  }, 0);
+  const carKm = trips.reduce((total, trip) => {
+    const removedSoloVehicles = Math.max(0, trip.totalPassengers - 1);
+    const avoidedTwoWheelers = Math.min(trip.totalTwoWheelers, removedSoloVehicles);
+    return total + (removedSoloVehicles - avoidedTwoWheelers) * trip.plannedDistanceKm;
+  }, 0);
+
+  return {
+    soloVehiclesRemoved,
+    estimatedCo2SavedKg: Number((twoWheelerKm * 0.057 + carKm * 0.192).toFixed(1)),
+  };
+}
+
 export function maskPhoneNumber(phone: string): string {
   const digits = phone.replace(/\D/g, '');
   if (digits.length < 4) return '******';
@@ -281,6 +305,10 @@ export function getAdminOverview() {
   const inTransitTrips = state.trips.filter((t) =>
     ['IN_PROGRESS', 'RETURN_JOURNEY', 'DRIVER_ASSIGNED'].includes(t.status),
   );
+  const dispatchedTrips = state.trips.filter((t) =>
+    ['DRIVER_ASSIGNED', 'IN_PROGRESS', 'RETURN_JOURNEY', 'COMPLETED'].includes(t.status),
+  );
+  const poolingImpact = calculatePoolingImpact(dispatchedTrips);
 
   const occupancyTrips = state.trips.filter((t) => t.status !== 'CANCELLED');
   const totalCap = occupancyTrips.reduce((s, t) => {
@@ -326,6 +354,7 @@ export function getAdminOverview() {
       avgOccupancyPercent,
       monthlyBilledPaise: billedPaise,
       pendingCompanies: state.companies.filter((c) => c.status === 'PENDING').length,
+      ...poolingImpact,
     },
     savingsByCompany,
     state,
@@ -387,6 +416,7 @@ export function getCompanyOverview(companyId: string) {
         vehicleCapacity:
           vehicle?.passengerCapacity ?? vt?.passengerCapacity ?? trip.totalPassengers,
         totalTripPassengers: trip.totalPassengers,
+        plannedDistanceKm: trip.plannedDistanceKm,
         otherSharedSeats: Math.max(0, trip.totalPassengers - alloc.allocatedPassengers),
         outboundStartUtc: trip.outboundStartUtc,
         outboundEndUtc: trip.outboundEndUtc,
@@ -401,6 +431,27 @@ export function getCompanyOverview(companyId: string) {
 
   const activeDemands = demands.filter((d) => !['CANCELLED', 'EXPIRED'].includes(d.status));
   const savingsAgg = aggregateSavings(sharedTrips.map((t) => t.savings));
+  const companyImpactByTrip = new Map<
+    string,
+    Pick<Trip, 'totalPassengers' | 'totalTwoWheelers' | 'plannedDistanceKm'>
+  >();
+  for (const sharedTrip of sharedTrips) {
+    if (
+      sharedTrip.allocation.confirmStatus !== 'CONFIRMED' ||
+      !['DRIVER_ASSIGNED', 'IN_PROGRESS', 'RETURN_JOURNEY', 'COMPLETED'].includes(sharedTrip.status)
+    ) {
+      continue;
+    }
+    const impact = companyImpactByTrip.get(sharedTrip.tripId) ?? {
+      totalPassengers: 0,
+      totalTwoWheelers: 0,
+      plannedDistanceKm: sharedTrip.plannedDistanceKm,
+    };
+    impact.totalPassengers += sharedTrip.allocation.allocatedPassengers;
+    impact.totalTwoWheelers += sharedTrip.allocation.allocatedTwoWheelers;
+    companyImpactByTrip.set(sharedTrip.tripId, impact);
+  }
+  const poolingImpact = calculatePoolingImpact(Array.from(companyImpactByTrip.values()));
 
   return {
     company,
@@ -419,6 +470,7 @@ export function getCompanyOverview(companyId: string) {
       totalSavingsPaise: savingsAgg.savingsPaise,
       totalSavingsPercent: savingsAgg.savingsPercent,
       savingsLabel: savingsAgg.label,
+      ...poolingImpact,
     },
     hubs,
     zones: state.zones.filter((z) => z.isActive),
@@ -443,6 +495,7 @@ export function getDriverOverview(driverId: string) {
     .map((trip) => {
       const zone = state.zones.find((z) => z.id === trip.zoneId);
       const vehicle = state.vehicles.find((v) => v.id === trip.vehicleId);
+      const vehicleType = state.vehicleTypes.find((v) => v.id === trip.vehicleTypeId);
       const inTripWindow = trip.status !== 'COMPLETED';
       const manifest = inTripWindow
         ? state.passengers
@@ -466,6 +519,7 @@ export function getDriverOverview(driverId: string) {
         shiftDate: trip.shiftDate,
         status: trip.status,
         totalPassengers: trip.totalPassengers,
+        totalTwoWheelers: trip.totalTwoWheelers,
         plannedDistanceKm: trip.plannedDistanceKm,
         returnPooled: trip.returnPooled,
         outboundStartUtc: trip.outboundStartUtc,
@@ -485,7 +539,10 @@ export function getDriverOverview(driverId: string) {
         zoneLat: zone?.centroidLat ?? null,
         zoneLng: zone?.centroidLng ?? null,
         zoneRadiusKm: zone?.radiusKm ?? 1.5,
-        vehicleCapacity: vehicle?.passengerCapacity ?? trip.totalPassengers,
+        vehicleCapacity:
+          vehicle?.passengerCapacity ?? vehicleType?.passengerCapacity ?? trip.totalPassengers,
+        twoWheelerCapacity:
+          vehicle?.twoWheelerCapacity ?? vehicleType?.twoWheelerCapacity ?? trip.totalTwoWheelers,
         manifest,
         events,
       };
@@ -545,6 +602,7 @@ export function getPartnerOverview(userId: string) {
         pickupLat: myStop.lat,
         pickupLng: myStop.lng,
         pickupTimeUtc: myStop.scheduledTimeUtc,
+        plannedDistanceKm: trip.plannedDistanceKm,
         zoneId: trip.zoneId,
         zoneCode: zone?.code ?? 'BLR',
         dropLat: zone?.centroidLat ?? null,

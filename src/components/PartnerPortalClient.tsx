@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Bus, Flag, History, LayoutDashboard, QrCode } from 'lucide-react';
 import { RoutePoolLogo } from './RoutePoolLogo';
 import { StatusBadge } from './StatusBadge';
@@ -16,6 +16,51 @@ export function PartnerPortalClient({ initial }: { initial: PartnerData }) {
   const [showPass, setShowPass] = useState(false);
 
   const { partner, companyName, activeRide, rideHistory } = initial;
+  const activeRideMapZones = useMemo(
+    () =>
+      activeRide?.dropLat !== null &&
+      activeRide?.dropLat !== undefined &&
+      activeRide.dropLng !== null &&
+      activeRide.dropLng !== undefined
+        ? [
+            {
+              id: activeRide.zoneId,
+              code: activeRide.zoneCode,
+              name: activeRide.zoneName,
+              centroidLat: activeRide.dropLat,
+              centroidLng: activeRide.dropLng,
+              radiusKm: activeRide.zoneRadiusKm,
+            },
+          ]
+        : [],
+    [activeRide],
+  );
+  const activeRideMapTrips = useMemo(
+    () =>
+      activeRide
+        ? [
+            {
+              id: activeRide.tripId,
+              tripCode: activeRide.tripCode,
+              zoneId: activeRide.zoneId,
+              status: activeRide.status,
+              plannedDistanceKm: activeRide.plannedDistanceKm,
+              pickupSequence: [
+                {
+                  order: 1,
+                  hubName: activeRide.pickupHubName,
+                  companyName,
+                  passengers: 1,
+                  lat: activeRide.pickupLat,
+                  lng: activeRide.pickupLng,
+                },
+              ],
+            },
+          ]
+        : [],
+    [activeRide, companyName],
+  );
+  const noMapHubs = useMemo(() => [], []);
 
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col bg-white">
@@ -122,39 +167,9 @@ export function PartnerPortalClient({ initial }: { initial: PartnerData }) {
                   <section className="flex flex-col gap-3">
                     <CorridorMap
                       compact
-                      zones={
-                        activeRide.dropLat !== null && activeRide.dropLng !== null
-                          ? [
-                              {
-                                id: activeRide.zoneId,
-                                code: activeRide.zoneCode,
-                                name: activeRide.zoneName,
-                                centroidLat: activeRide.dropLat,
-                                centroidLng: activeRide.dropLng,
-                                radiusKm: activeRide.zoneRadiusKm,
-                              },
-                            ]
-                          : []
-                      }
-                      hubs={[]}
-                      trips={[
-                        {
-                          id: activeRide.tripId,
-                          tripCode: activeRide.tripCode,
-                          zoneId: activeRide.zoneId,
-                          status: activeRide.status,
-                          pickupSequence: [
-                            {
-                              order: 1,
-                              hubName: activeRide.pickupHubName,
-                              companyName,
-                              passengers: 1,
-                              lat: activeRide.pickupLat,
-                              lng: activeRide.pickupLng,
-                            },
-                          ],
-                        },
-                      ]}
+                      zones={activeRideMapZones}
+                      hubs={noMapHubs}
+                      trips={activeRideMapTrips}
                     />
                     <h2 className="text-sm font-bold text-slate-900">My Route Stops</h2>
                     <div className="relative flex flex-col gap-4 pl-6">

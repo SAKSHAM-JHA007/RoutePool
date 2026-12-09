@@ -6,9 +6,11 @@ import {
   addPassengerToAllocation,
   decideProposal,
   executeMatchingEngine,
+  getAdminOverview,
   getCompanyOverview,
   getDriverOverview,
   getPartnerOverview,
+  mutateState,
   previewPublicCorridor,
   resetDemoState,
   respondToAllocation,
@@ -100,6 +102,7 @@ describe('Multi-tenant isolation, anonymization & privacy retention', () => {
 
     const delb1View = getPartnerOverview(DELB1_UID);
     expect(delb1View.activeRide?.pickupHubName).toContain('Whitefield Mother Hub');
+    expect(delb1View.activeRide?.plannedDistanceKm).toBeTypeOf('number');
     expect(delb1View.companyName).toBe('SwiftCart Logistics');
 
     setCompanyStatus({
@@ -164,5 +167,59 @@ describe('Multi-tenant isolation, anonymization & privacy retention', () => {
     expect(publicPreview.zoneLat).toBeTypeOf('number');
     expect(publicPreview.zoneLng).toBeTypeOf('number');
     expect(JSON.stringify(publicPreview)).not.toContain('Whitefield Mother Hub');
+  });
+
+  it('calculates decongestion and CO2 estimates from only the company own confirmed pool', () => {
+    mutateState((state) => {
+      state.trips.forEach((trip) => {
+        trip.status = 'CANCELLED';
+      });
+      state.allocations.forEach((allocation) => {
+        allocation.confirmStatus = 'REJECTED';
+      });
+      const allocation = state.allocations.find((item) => item.companyId === C1_ID)!;
+      const trip = state.trips.find((item) => item.id === allocation.tripId)!;
+      trip.status = 'IN_PROGRESS';
+      trip.totalPassengers = 6;
+      trip.totalTwoWheelers = 2;
+      trip.plannedDistanceKm = 10;
+      allocation.confirmStatus = 'CONFIRMED';
+      allocation.allocatedPassengers = 6;
+      allocation.allocatedTwoWheelers = 2;
+    });
+
+    expect(getAdminOverview().kpis).toMatchObject({
+      soloVehiclesRemoved: 5,
+      estimatedCo2SavedKg: 6.9,
+    });
+    expect(getCompanyOverview(C1_ID).kpis).toMatchObject({
+      soloVehiclesRemoved: 5,
+      estimatedCo2SavedKg: 6.9,
+    });
+    expect(getCompanyOverview(C2_ID).kpis).toMatchObject({
+      soloVehiclesRemoved: 0,
+      estimatedCo2SavedKg: 0,
+    });
+  });
+
+  it('records driver delay reports as active trip events for the admin control tower', () => {
+    const driverOverview = getDriverOverview(D1_ID);
+    const trip = driverOverview.activeTrips[0];
+    expect(trip).toBeDefined();
+
+    updateDriverTripProgress({
+      driverId: D1_ID,
+      tripId: trip.id,
+      action: 'REPORT_DELAY',
+      note: 'Traffic backup on ORR',
+      actorUsername: driverOverview.driver.username,
+    });
+
+    const adminState = getAdminOverview().state;
+    expect(adminState.tripEvents[0]).toMatchObject({
+      tripId: trip.id,
+      note: 'DELAY / ISSUE: Traffic backup on ORR',
+    });
+    expect(adminState.outboxEvents[0]?.eventType).toBe('RP-05.trip.delay_reported');
   });
 });
