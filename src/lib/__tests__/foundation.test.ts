@@ -4,7 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEMO_ACCOUNTS, resolveDemoAccount } from '@/lib/demo-accounts';
 import { requireDatabaseUrl, validateEnv } from '@/lib/env';
+import { createSeedState } from '@/lib/seed-data';
 import { getStateFilePath, readState } from '@/lib/store';
+import { isDatabasePersistenceEnabled } from '@/lib/store-db';
 import { isValidYmdDate, istDateAndTimeToUtcIso } from '@/lib/time';
 import { toSafeCsvCell } from '@/lib/utils';
 
@@ -58,12 +60,22 @@ describe('Step 0 foundation & validation checks', () => {
     const seedSql = fs.readFileSync(path.resolve(process.cwd(), 'db/seed.sql'), 'utf8');
 
     expect(schemaSql).toContain('CREATE TABLE companies');
+    expect(schemaSql).toContain('CREATE TABLE drivers');
+    expect(schemaSql).toContain('CREATE TABLE delivery_partners');
     expect(schemaSql).toContain('CREATE TABLE delivery_demands');
     expect(schemaSql).toContain('idx_trip_allocations_active_demand');
 
     for (const account of DEMO_ACCOUNTS) {
       expect(seedSql).toContain(`'${account.username}'`);
     }
+  });
+
+  it('seeds delivery partners, drivers, and companies and disables live DB during Vitest', () => {
+    expect(isDatabasePersistenceEnabled()).toBe(false);
+    const state = createSeedState();
+    expect(state.companies.length).toBeGreaterThanOrEqual(3);
+    expect(state.drivers.length).toBeGreaterThanOrEqual(2);
+    expect(state.deliveryPartners.length).toBeGreaterThanOrEqual(3);
   });
 
   it('uses writable tmpdir state path when VERCEL runtime env is set', () => {

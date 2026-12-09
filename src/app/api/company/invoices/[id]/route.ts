@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestActor } from '@/lib/auth';
 import { readState } from '@/lib/store';
+import { hydrateStoreFromDb } from '@/lib/store-db';
 import { formatInrFromPaise, formatIstDateTime } from '@/lib/time';
 
 export async function GET(req: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
   }
 
   const { id } = await context.params;
+  await hydrateStoreFromDb();
   const state = readState();
   const invoice = state.invoices.find(
     (i) => i.id === id && (actor.role === 'SUPER_ADMIN' || i.companyId === actor.companyId),

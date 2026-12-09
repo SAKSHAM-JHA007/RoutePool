@@ -3,6 +3,7 @@ import { DemoSwitcherBar } from '@/components/DemoSwitcherBar';
 import { PortalAccessGate } from '@/components/PortalAccessGate';
 import { getServerActor } from '@/lib/auth';
 import { getAdminOverview } from '@/lib/store';
+import { hydrateStoreFromDb } from '@/lib/store-db';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ export default async function AdminPage() {
     );
   }
 
+  await hydrateStoreFromDb();
   const overview = getAdminOverview();
 
   return (

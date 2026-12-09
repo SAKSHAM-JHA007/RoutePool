@@ -8,6 +8,7 @@ import {
   updateOutboxStatus,
   verifyBaselineCost,
 } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 
 const billingSchema = z.discriminatedUnion('action', [
   z.object({
@@ -38,31 +39,39 @@ export async function POST(req: NextRequest) {
     const actor = assertSuperAdmin(getRequestActor(req));
     const body = billingSchema.parse(await req.json());
     if (body.action === 'GENERATE_INVOICE') {
-      const invoice = generateInvoice({ companyId: body.companyId, actorUsername: actor.username });
+      const invoice = await withDbMutation(() =>
+        generateInvoice({ companyId: body.companyId, actorUsername: actor.username }),
+      );
       return NextResponse.json({ invoice }, { status: 201 });
     }
     if (body.action === 'RECORD_PAYMENT') {
-      const result = recordInvoicePayment({
-        invoiceId: body.invoiceId,
-        amountPaise: body.amountPaise,
-        reference: body.reference,
-        actorUsername: actor.username,
-      });
+      const result = await withDbMutation(() =>
+        recordInvoicePayment({
+          invoiceId: body.invoiceId,
+          amountPaise: body.amountPaise,
+          reference: body.reference,
+          actorUsername: actor.username,
+        }),
+      );
       return NextResponse.json(result);
     }
     if (body.action === 'VERIFY_BASELINE') {
-      const baseline = verifyBaselineCost({
-        baselineId: body.baselineId,
-        verified: body.verified,
-        actorUsername: actor.username,
-      });
+      const baseline = await withDbMutation(() =>
+        verifyBaselineCost({
+          baselineId: body.baselineId,
+          verified: body.verified,
+          actorUsername: actor.username,
+        }),
+      );
       return NextResponse.json({ baseline });
     }
-    const event = updateOutboxStatus({
-      outboxId: body.outboxId,
-      action: body.outboxAction,
-      actorUsername: actor.username,
-    });
+    const event = await withDbMutation(() =>
+      updateOutboxStatus({
+        outboxId: body.outboxId,
+        action: body.outboxAction,
+        actorUsername: actor.username,
+      }),
+    );
     return NextResponse.json({ event });
   } catch (err) {
     return jsonError(err);

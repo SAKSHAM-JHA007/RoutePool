@@ -4,6 +4,7 @@ import { assertJsonSameOrigin, jsonError } from '@/lib/api-response';
 import { assertSuperAdmin, getRequestActor } from '@/lib/auth';
 import { DEMO_ACCOUNTS, DEMO_ACTOR_COOKIE } from '@/lib/demo-accounts';
 import { resetDemoState } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 
 const switchSchema = z.object({
   username: z.enum([
@@ -59,7 +60,7 @@ export async function DELETE(req: NextRequest) {
     }
     assertJsonSameOrigin(req);
     assertSuperAdmin(getRequestActor(req));
-    resetDemoState();
+    await withDbMutation(() => resetDemoState());
     return NextResponse.json({ status: 'reset' });
   } catch (err) {
     return jsonError(err);

@@ -132,28 +132,29 @@ model Setting {
 }
 
 model DeliveryZone {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                String   @id
   code              String   @unique @db.VarChar(32)
   name              String   @db.VarChar(120)
   city              String   @default("Bengaluru") @db.VarChar(60)
   centroidLat       Float    @map("centroid_lat")
   centroidLng       Float    @map("centroid_lng")
-  radiusKm          Decimal  @default(3.00) @map("radius_km") @db.Decimal(6, 2)
+  radiusKm          Float    @default(3.0) @map("radius_km")
   adjacentZoneCodes String[] @default([]) @map("adjacent_zone_codes")
   standardDwellMins Int      @default(10) @map("standard_dwell_mins")
   isActive          Boolean  @default(true) @map("is_active")
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  demands       DeliveryDemand[]
-  trips         Trip[]
-  baselineCosts BaselineCost[]
+  demands          DeliveryDemand[]
+  trips            Trip[]
+  baselineCosts    BaselineCost[]
+  deliveryPartners DeliveryPartner[]
 
   @@map("delivery_zones")
 }
 
 model Company {
-  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id           String        @id
   code         String        @unique @db.VarChar(32)
   legalName    String        @map("legal_name") @db.VarChar(160)
   tradeName    String        @map("trade_name") @db.VarChar(160)
@@ -166,25 +167,26 @@ model Company {
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  users           User[]
-  hubs            Hub[]
-  demands         DeliveryDemand[]
-  allocations     TripAllocation[]
-  tripPassengers  TripPassenger[]
-  rateCards       RateCard[]
-  baselineCosts   BaselineCost[]
-  invoices        Invoice[]
-  payments        Payment[]
-  notifications   Notification[]
-  auditLogs       AuditLog[]
-  outboxEvents    OutboxEvent[]
+  users            User[]
+  hubs             Hub[]
+  deliveryPartners DeliveryPartner[]
+  demands          DeliveryDemand[]
+  allocations      TripAllocation[]
+  tripPassengers   TripPassenger[]
+  rateCards        RateCard[]
+  baselineCosts    BaselineCost[]
+  invoices         Invoice[]
+  payments         Payment[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  outboxEvents     OutboxEvent[]
 
   @@map("companies")
 }
 
 model User {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  companyId    String?  @map("company_id") @db.Uuid
+  id           String   @id
+  companyId    String?  @map("company_id")
   username     String   @unique @db.VarChar(64)
   fullName     String   @map("full_name") @db.VarChar(120)
   role         UserRole
@@ -196,16 +198,17 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  driver  Driver?
+  company         Company?         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  driver          Driver?
+  deliveryPartner DeliveryPartner?
 
   @@index([companyId])
   @@map("users")
 }
 
 model Hub {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  companyId       String   @map("company_id") @db.Uuid
+  id              String   @id
+  companyId       String   @map("company_id")
   name            String   @db.VarChar(120)
   address         String
   lat             Float
@@ -216,22 +219,23 @@ model Hub {
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  demands DeliveryDemand[]
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  demands          DeliveryDemand[]
+  deliveryPartners DeliveryPartner[]
 
   @@index([companyId])
   @@map("hubs")
 }
 
 model VehicleType {
-  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code                String   @unique @db.VarChar(32)
-  name                String   @db.VarChar(100)
-  passengerCapacity   Int      @map("passenger_capacity")
-  twoWheelerCapacity  Int      @default(0) @map("two_wheeler_capacity")
-  dwellBufferMins     Int      @default(5) @map("dwell_buffer_mins")
-  baseCostPerKmPaise  Int      @map("base_cost_per_km_paise")
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                 String   @id
+  code               String   @unique @db.VarChar(32)
+  name               String   @db.VarChar(100)
+  passengerCapacity  Int      @map("passenger_capacity")
+  twoWheelerCapacity Int      @default(0) @map("two_wheeler_capacity")
+  dwellBufferMins    Int      @default(5) @map("dwell_buffer_mins")
+  baseCostPerKmPaise Int      @map("base_cost_per_km_paise")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   vehicles Vehicle[]
   trips    Trip[]
@@ -240,13 +244,13 @@ model VehicleType {
 }
 
 model Vehicle {
-  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  vehicleTypeId      String        @map("vehicle_type_id") @db.Uuid
+  id                 String        @id
+  vehicleTypeId      String        @map("vehicle_type_id")
   regNumber          String        @unique @map("reg_number") @db.VarChar(32)
   passengerCapacity  Int           @map("passenger_capacity")
   twoWheelerCapacity Int           @default(0) @map("two_wheeler_capacity")
-  insuranceExpiresOn DateTime      @map("insurance_expires_on") @db.Date
-  permitExpiresOn    DateTime      @map("permit_expires_on") @db.Date
+  insuranceExpiresOn String        @map("insurance_expires_on") @db.VarChar(16)
+  permitExpiresOn    String        @map("permit_expires_on") @db.VarChar(16)
   status             VehicleStatus @default(ACTIVE)
   createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
@@ -255,15 +259,19 @@ model Vehicle {
   drivers     Driver[]
   trips       Trip[]
 
+  @@index([vehicleTypeId])
   @@map("vehicles")
 }
 
 model Driver {
-  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId            String       @unique @map("user_id") @db.Uuid
+  id                String       @id
+  userId            String       @unique @map("user_id")
+  username          String       @unique @db.VarChar(64)
+  fullName          String       @map("full_name") @db.VarChar(120)
+  phone             String       @db.VarChar(24)
   licenseNumber     String       @unique @map("license_number") @db.VarChar(48)
-  licenseExpiresOn  DateTime     @map("license_expires_on") @db.Date
-  assignedVehicleId String?      @map("assigned_vehicle_id") @db.Uuid
+  licenseExpiresOn  String       @map("license_expires_on") @db.VarChar(16)
+  assignedVehicleId String?      @map("assigned_vehicle_id")
   status            DriverStatus @default(AVAILABLE)
   createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
@@ -272,15 +280,42 @@ model Driver {
   assignedVehicle Vehicle? @relation(fields: [assignedVehicleId], references: [id], onDelete: SetNull)
   trips           Trip[]
 
+  @@index([assignedVehicleId])
   @@map("drivers")
 }
 
+model DeliveryPartner {
+  id              String   @id
+  userId          String   @unique @map("user_id")
+  companyId       String   @map("company_id")
+  hubId           String?  @map("hub_id")
+  preferredZoneId String?  @map("preferred_zone_id")
+  username        String   @unique @db.VarChar(64)
+  riderCode       String   @unique @map("rider_code") @db.VarChar(32)
+  fullName        String   @map("full_name") @db.VarChar(120)
+  phone           String   @db.VarChar(24)
+  twoWheelerReg   String?  @map("two_wheeler_reg") @db.VarChar(32)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  hub           Hub?          @relation(fields: [hubId], references: [id], onDelete: SetNull)
+  preferredZone DeliveryZone? @relation(fields: [preferredZoneId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([hubId])
+  @@index([preferredZoneId])
+  @@map("delivery_partners")
+}
+
 model DeliveryDemand {
-  id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  companyId          String       @map("company_id") @db.Uuid
-  hubId              String       @map("hub_id") @db.Uuid
-  zoneId             String       @map("zone_id") @db.Uuid
-  shiftDate          DateTime     @map("shift_date") @db.Date
+  id                 String       @id
+  companyId          String       @map("company_id")
+  hubId              String       @map("hub_id")
+  zoneId             String       @map("zone_id")
+  shiftDate          String       @map("shift_date") @db.VarChar(16)
   passengerCount     Int          @map("passenger_count")
   twoWheelerCount    Int          @default(0) @map("two_wheeler_count")
   earliestPickupUtc  DateTime     @map("earliest_pickup_utc") @db.Timestamptz(6)
@@ -291,7 +326,7 @@ model DeliveryDemand {
   afterCutoff        Boolean      @default(false) @map("after_cutoff")
   status             DemandStatus @default(PENDING)
   notes              String?
-  createdByUserId    String?      @map("created_by_user_id") @db.Uuid
+  createdByUserId    String?      @map("created_by_user_id")
   createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
 
@@ -301,27 +336,36 @@ model DeliveryDemand {
   allocation TripAllocation?
 
   @@index([companyId])
+  @@index([hubId])
   @@index([zoneId, shiftDate, status])
   @@map("delivery_demands")
 }
 
 model Trip {
-  id                      String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                      String     @id
   tripCode                String     @unique @map("trip_code") @db.VarChar(32)
-  zoneId                  String     @map("zone_id") @db.Uuid
-  vehicleTypeId           String     @map("vehicle_type_id") @db.Uuid
-  vehicleId               String?    @map("vehicle_id") @db.Uuid
-  driverId                String?    @map("driver_id") @db.Uuid
-  shiftDate               DateTime   @map("shift_date") @db.Date
+  zoneId                  String     @map("zone_id")
+  vehicleTypeId           String     @map("vehicle_type_id")
+  vehicleId               String?    @map("vehicle_id")
+  driverId                String?    @map("driver_id")
+  shiftDate               String     @map("shift_date") @db.VarChar(16)
   status                  TripStatus @default(PROPOSED)
   totalPassengers         Int        @map("total_passengers")
   totalTwoWheelers        Int        @default(0) @map("total_two_wheelers")
-  plannedDistanceKm       Decimal    @map("planned_distance_km") @db.Decimal(8, 2)
-  detourPercent           Decimal    @map("detour_percent") @db.Decimal(5, 2)
+  plannedDistanceKm       Float      @map("planned_distance_km")
+  detourPercent           Float      @map("detour_percent")
   estimatedTotalCostPaise Int        @map("estimated_total_cost_paise")
-  matchingChecks          Json       @default("{}") @map("matching_checks")
+  outboundStartUtc        DateTime   @map("outbound_start_utc") @db.Timestamptz(6)
+  outboundEndUtc          DateTime   @map("outbound_end_utc") @db.Timestamptz(6)
+  returnPooled            Boolean    @default(true) @map("return_pooled")
+  returnEmptyCostPaise    Int        @default(0) @map("return_empty_cost_paise")
+  returnStartUtc          DateTime?  @map("return_start_utc") @db.Timestamptz(6)
+  returnEndUtc            DateTime?  @map("return_end_utc") @db.Timestamptz(6)
+  pickupSequence          Json       @default("[]") @map("pickup_sequence")
+  matchingChecks          Json       @default("[]") @map("matching_checks")
   confirmationDeadlineUtc DateTime?  @map("confirmation_deadline_utc") @db.Timestamptz(6)
-  approvedByUserId        String?    @map("approved_by_user_id") @db.Uuid
+  adminApproved           Boolean    @default(false) @map("admin_approved")
+  approvedByUserId        String?    @map("approved_by_user_id")
   createdAt               DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
 
@@ -333,14 +377,17 @@ model Trip {
   allocations TripAllocation[]
   events      TripEvent[]
 
+  @@index([zoneId])
+  @@index([vehicleTypeId])
+  @@index([vehicleId])
   @@index([shiftDate, status])
   @@index([driverId])
   @@map("trips")
 }
 
 model TripLeg {
-  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tripId            String      @map("trip_id") @db.Uuid
+  id                String      @id
+  tripId            String      @map("trip_id")
   legType           TripLegType @map("leg_type")
   isPooled          Boolean     @default(true) @map("is_pooled")
   isEmptyReturn     Boolean     @default(false) @map("is_empty_return")
@@ -357,39 +404,41 @@ model TripLeg {
 }
 
 model TripAllocation {
-  id                  String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tripId              String                  @map("trip_id") @db.Uuid
-  companyId           String                  @map("company_id") @db.Uuid
-  demandId            String                  @unique @map("demand_id") @db.Uuid
-  allocatedPassengers Int                     @map("allocated_passengers")
-  allocatedTwoWheelers Int                    @default(0) @map("allocated_two_wheelers")
-  passengerKm         Decimal                 @map("passenger_km") @db.Decimal(10, 2)
-  allocatedCostPaise  Int                     @map("allocated_cost_paise")
-  allocationFormula   Json                    @default("{}") @map("allocation_formula")
-  confirmStatus       AllocationConfirmStatus @default(PENDING) @map("confirm_status")
-  confirmedAt         DateTime?               @map("confirmed_at") @db.Timestamptz(6)
-  rejectionReason     String?                 @map("rejection_reason")
-  createdAt           DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id                   String                  @id
+  tripId               String                  @map("trip_id")
+  companyId            String                  @map("company_id")
+  demandId             String                  @unique @map("demand_id")
+  allocatedPassengers  Int                     @map("allocated_passengers")
+  allocatedTwoWheelers Int                     @default(0) @map("allocated_two_wheelers")
+  passengerKm          Float                   @map("passenger_km")
+  allocatedCostPaise   Int                     @map("allocated_cost_paise")
+  allocationFormula    Json                    @default("{}") @map("allocation_formula")
+  confirmStatus        AllocationConfirmStatus @default(PENDING) @map("confirm_status")
+  confirmedAt          DateTime?               @map("confirmed_at") @db.Timestamptz(6)
+  rejectionReason      String?                 @map("rejection_reason")
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   trip       Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
   company    Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
   demand     DeliveryDemand  @relation(fields: [demandId], references: [id])
   passengers TripPassenger[]
 
+  @@index([tripId])
   @@index([companyId])
   @@map("trip_allocations")
 }
 
 model TripPassenger {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  allocationId String    @map("allocation_id") @db.Uuid
-  companyId    String    @map("company_id") @db.Uuid
-  userId       String?   @map("user_id") @db.Uuid
+  id           String    @id
+  allocationId String    @map("allocation_id")
+  tripId       String    @map("trip_id")
+  companyId    String    @map("company_id")
+  userId       String?   @map("user_id")
   riderCode    String    @map("rider_code") @db.VarChar(32)
   firstName    String    @map("first_name") @db.VarChar(80)
   maskedPhone  String    @map("masked_phone") @db.VarChar(24)
-  boardingPin  String?   @map("boarding_pin") @db.Char(4)
+  boardingPin  String?   @map("boarding_pin") @db.VarChar(8)
   boardedAt    DateTime? @map("boarded_at") @db.Timestamptz(6)
   maskedAt     DateTime? @map("masked_at") @db.Timestamptz(6)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -397,19 +446,22 @@ model TripPassenger {
   allocation TripAllocation @relation(fields: [allocationId], references: [id], onDelete: Cascade)
   company    Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  @@index([allocationId])
+  @@index([tripId])
   @@index([companyId])
   @@map("trip_passengers")
 }
 
 model TripEvent {
-  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tripId      String      @map("trip_id") @db.Uuid
-  actorUserId String?     @map("actor_user_id") @db.Uuid
-  fromStatus  TripStatus? @map("from_status")
-  toStatus    TripStatus  @map("to_status")
-  note        String?
-  metadata    Json        @default("{}")
-  occurredAt  DateTime    @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  id            String      @id
+  tripId        String      @map("trip_id")
+  actorUsername String      @default("system") @map("actor_username") @db.VarChar(64)
+  actorUserId   String?     @map("actor_user_id")
+  fromStatus    TripStatus? @map("from_status")
+  toStatus      TripStatus  @map("to_status")
+  note          String?
+  metadata      Json        @default("{}")
+  occurredAt    DateTime    @default(now()) @map("occurred_at") @db.Timestamptz(6)
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
@@ -418,8 +470,8 @@ model TripEvent {
 }
 
 model RateCard {
-  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  companyId      String?      @map("company_id") @db.Uuid
+  id             String       @id
+  companyId      String?      @map("company_id")
   version        Int          @default(1)
   billingModel   BillingModel @map("billing_model")
   ratePaise      Int          @map("rate_paise")
@@ -435,15 +487,16 @@ model RateCard {
 }
 
 model BaselineCost {
-  id                    String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  companyId             String         @map("company_id") @db.Uuid
-  zoneId                String?        @map("zone_id") @db.Uuid
+  id                    String         @id
+  companyId             String         @map("company_id")
+  zoneId                String?        @map("zone_id")
   periodLabel           String         @map("period_label") @db.VarChar(40)
   costPerPassengerPaise Int?           @map("cost_per_passenger_paise")
   costPerTripPaise      Int?           @map("cost_per_trip_paise")
   source                BaselineSource
-  supportingDocUrl      String?        @map("supporting_doc_url")
-  enteredByUserId       String?        @map("entered_by_user_id") @db.Uuid
+  supportingDocRef      String?        @map("supporting_doc_ref")
+  enteredByUsername     String         @default("company1") @map("entered_by_username") @db.VarChar(64)
+  enteredByUserId       String?        @map("entered_by_user_id")
   verifiedByAdmin       Boolean        @default(false) @map("verified_by_admin")
   verifiedAt            DateTime?      @map("verified_at") @db.Timestamptz(6)
   createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -452,12 +505,13 @@ model BaselineCost {
   zone    DeliveryZone? @relation(fields: [zoneId], references: [id])
 
   @@index([companyId])
+  @@index([zoneId])
   @@map("baseline_costs")
 }
 
 model Invoice {
-  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  companyId     String        @map("company_id") @db.Uuid
+  id            String        @id
+  companyId     String        @map("company_id")
   invoiceNumber String        @unique @map("invoice_number") @db.VarChar(40)
   gstin         String?       @db.VarChar(20)
   sacCode       String        @default("996412") @map("sac_code") @db.VarChar(16)
@@ -481,40 +535,45 @@ model Invoice {
 }
 
 model InvoiceLine {
-  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  invoiceId      String @map("invoice_id") @db.Uuid
-  tripId         String? @map("trip_id") @db.Uuid
+  id             String  @id
+  invoiceId      String  @map("invoice_id")
+  allocationId   String? @map("allocation_id")
+  tripId         String? @map("trip_id")
+  tripCode       String  @default("") @map("trip_code") @db.VarChar(32)
   description    String
   quantity       Int
-  unitPricePaise Int    @map("unit_price_paise")
-  lineTotalPaise Int    @map("line_total_paise")
+  unitPricePaise Int     @map("unit_price_paise")
+  lineTotalPaise Int     @map("line_total_paise")
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
+  @@index([invoiceId])
   @@map("invoice_lines")
 }
 
 model Payment {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  invoiceId        String   @map("invoice_id") @db.Uuid
-  companyId        String   @map("company_id") @db.Uuid
-  amountPaise      Int      @map("amount_paise")
-  reference        String   @db.VarChar(120)
-  paidAt           DateTime @map("paid_at") @db.Timestamptz(6)
-  recordedByUserId String?  @map("recorded_by_user_id") @db.Uuid
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id                 String   @id
+  invoiceId          String   @map("invoice_id")
+  companyId          String   @map("company_id")
+  amountPaise        Int      @map("amount_paise")
+  reference          String   @db.VarChar(120)
+  paidAt             DateTime @map("paid_at") @db.Timestamptz(6)
+  recordedByUsername String   @default("admin1") @map("recorded_by_username") @db.VarChar(64)
+  recordedByUserId   String?  @map("recorded_by_user_id")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  @@index([invoiceId])
   @@index([companyId])
   @@map("payments")
 }
 
 model Notification {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  companyId String?   @map("company_id") @db.Uuid
-  userId    String?   @map("user_id") @db.Uuid
+  id        String    @id
+  companyId String?   @map("company_id")
+  userId    String?   @map("user_id")
   channel   String    @default("EMAIL") @db.VarChar(24)
   subject   String
   body      String
@@ -528,15 +587,16 @@ model Notification {
 }
 
 model AuditLog {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  companyId   String?  @map("company_id") @db.Uuid
-  actorUserId String?  @map("actor_user_id") @db.Uuid
-  action      String   @db.VarChar(80)
-  entityType  String   @map("entity_type") @db.VarChar(64)
-  entityId    String?  @map("entity_id")
-  reason      String?
-  metadata    Json     @default("{}")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id            String   @id
+  companyId     String?  @map("company_id")
+  actorUsername String   @default("system") @map("actor_username") @db.VarChar(64)
+  actorUserId   String?  @map("actor_user_id")
+  action        String   @db.VarChar(80)
+  entityType    String   @map("entity_type") @db.VarChar(64)
+  entityId      String?  @map("entity_id")
+  reason        String?
+  metadata      Json     @default("{}")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
 
@@ -545,10 +605,10 @@ model AuditLog {
 }
 
 model OutboxEvent {
-  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id            String       @id
   eventType     String       @map("event_type") @db.VarChar(80)
   eventVersion  Int          @default(1) @map("event_version")
-  companyId     String?      @map("company_id") @db.Uuid
+  companyId     String?      @map("company_id")
   aggregateType String       @map("aggregate_type") @db.VarChar(64)
   aggregateId   String       @map("aggregate_id")
   payload       Json
@@ -561,12 +621,13 @@ model OutboxEvent {
 
   company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
 
+  @@index([companyId])
   @@index([status, nextAttemptAt])
   @@map("outbox_events")
 }
 
 model ProcessedEvent {
-  eventId     String   @id @map("event_id") @db.Uuid
+  eventId     String   @id @map("event_id")
   consumer    String   @db.VarChar(64)
   processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { assertJsonSameOrigin, jsonError } from '@/lib/api-response';
 import { assertSuperAdmin, getRequestActor } from '@/lib/auth';
 import { assignFleetToTrip, decideProposal } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 
 const tripActionSchema = z.discriminatedUnion('action', [
   z.object({
@@ -23,19 +24,23 @@ export async function POST(req: NextRequest) {
     const actor = assertSuperAdmin(getRequestActor(req));
     const body = tripActionSchema.parse(await req.json());
     if (body.action === 'ASSIGN_FLEET') {
-      const trip = assignFleetToTrip({
-        tripId: body.tripId,
-        vehicleId: body.vehicleId,
-        driverId: body.driverId,
-        actorUsername: actor.username,
-      });
+      const trip = await withDbMutation(() =>
+        assignFleetToTrip({
+          tripId: body.tripId,
+          vehicleId: body.vehicleId,
+          driverId: body.driverId,
+          actorUsername: actor.username,
+        }),
+      );
       return NextResponse.json({ trip });
     }
-    const trip = decideProposal({
-      tripId: body.tripId,
-      decision: body.action,
-      actorUsername: actor.username,
-    });
+    const trip = await withDbMutation(() =>
+      decideProposal({
+        tripId: body.tripId,
+        decision: body.action,
+        actorUsername: actor.username,
+      }),
+    );
     return NextResponse.json({ trip });
   } catch (err) {
     return jsonError(err);

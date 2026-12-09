@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { assertJsonSameOrigin, jsonError } from '@/lib/api-response';
 import { registerPendingCompany } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 
 const registerSchema = z.object({
   legalName: z.string().trim().min(3).max(160),
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
   try {
     assertJsonSameOrigin(req);
     const body = registerSchema.parse(await req.json());
-    const company = registerPendingCompany(body);
+    const company = await withDbMutation(() => registerPendingCompany(body));
     return NextResponse.json({ company }, { status: 201 });
   } catch (err) {
     return jsonError(err);

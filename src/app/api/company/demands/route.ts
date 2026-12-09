@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { assertJsonSameOrigin, jsonError } from '@/lib/api-response';
 import { assertCompanyActor, getRequestActor } from '@/lib/auth';
 import { createCompanyDemand, updateOrCancelCompanyDemand } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 import { istDateAndTimeToUtcIso } from '@/lib/time';
 
 const createDemandSchema = z.object({
@@ -45,25 +46,27 @@ export async function POST(req: NextRequest) {
       throw new Error('Both return earliest and return latest times must be provided together');
     }
 
-    const demand = createCompanyDemand({
-      companyId,
-      hubId: body.hubId,
-      zoneId: body.zoneId,
-      shiftDate: body.shiftDate,
-      passengerCount: body.passengerCount,
-      twoWheelerCount: body.twoWheelerCount,
-      earliestPickupUtc: istDateAndTimeToUtcIso(body.shiftDate, body.earliestPickupIst),
-      preferredPickupUtc: istDateAndTimeToUtcIso(body.shiftDate, body.preferredPickupIst),
-      latestPickupUtc: istDateAndTimeToUtcIso(body.shiftDate, body.latestPickupIst),
-      returnEarliestUtc: body.returnEarliestIst
-        ? istDateAndTimeToUtcIso(body.shiftDate, body.returnEarliestIst)
-        : null,
-      returnLatestUtc: body.returnLatestIst
-        ? istDateAndTimeToUtcIso(body.shiftDate, body.returnLatestIst)
-        : null,
-      notes: body.notes ?? null,
-      actorUsername: actor.username,
-    });
+    const demand = await withDbMutation(() =>
+      createCompanyDemand({
+        companyId,
+        hubId: body.hubId,
+        zoneId: body.zoneId,
+        shiftDate: body.shiftDate,
+        passengerCount: body.passengerCount,
+        twoWheelerCount: body.twoWheelerCount,
+        earliestPickupUtc: istDateAndTimeToUtcIso(body.shiftDate, body.earliestPickupIst),
+        preferredPickupUtc: istDateAndTimeToUtcIso(body.shiftDate, body.preferredPickupIst),
+        latestPickupUtc: istDateAndTimeToUtcIso(body.shiftDate, body.latestPickupIst),
+        returnEarliestUtc: body.returnEarliestIst
+          ? istDateAndTimeToUtcIso(body.shiftDate, body.returnEarliestIst)
+          : null,
+        returnLatestUtc: body.returnLatestIst
+          ? istDateAndTimeToUtcIso(body.shiftDate, body.returnLatestIst)
+          : null,
+        notes: body.notes ?? null,
+        actorUsername: actor.username,
+      }),
+    );
     return NextResponse.json({ demand }, { status: 201 });
   } catch (err) {
     return jsonError(err);
@@ -75,14 +78,16 @@ export async function PATCH(req: NextRequest) {
     assertJsonSameOrigin(req);
     const { actor, companyId } = assertCompanyActor(getRequestActor(req));
     const body = patchDemandSchema.parse(await req.json());
-    const demand = updateOrCancelCompanyDemand({
-      companyId,
-      demandId: body.demandId,
-      action: body.action,
-      passengerCount: body.passengerCount,
-      notes: body.notes,
-      actorUsername: actor.username,
-    });
+    const demand = await withDbMutation(() =>
+      updateOrCancelCompanyDemand({
+        companyId,
+        demandId: body.demandId,
+        action: body.action,
+        passengerCount: body.passengerCount,
+        notes: body.notes,
+        actorUsername: actor.username,
+      }),
+    );
     return NextResponse.json({ demand });
   } catch (err) {
     return jsonError(err);

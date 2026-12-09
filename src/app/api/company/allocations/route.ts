@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { assertJsonSameOrigin, jsonError } from '@/lib/api-response';
 import { assertCompanyActor, getRequestActor } from '@/lib/auth';
 import { addPassengerToAllocation, respondToAllocation } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 
 const allocSchema = z.discriminatedUnion('type', [
   z.object({
@@ -30,24 +31,28 @@ export async function POST(req: NextRequest) {
     const { actor, companyId } = assertCompanyActor(getRequestActor(req));
     const body = allocSchema.parse(await req.json());
     if (body.type === 'ADD_PASSENGER') {
-      const passenger = addPassengerToAllocation({
-        companyId,
-        allocationId: body.allocationId,
-        riderCode: body.riderCode,
-        firstName: body.firstName,
-        phone: body.phone,
-        actorUsername: actor.username,
-      });
+      const passenger = await withDbMutation(() =>
+        addPassengerToAllocation({
+          companyId,
+          allocationId: body.allocationId,
+          riderCode: body.riderCode,
+          firstName: body.firstName,
+          phone: body.phone,
+          actorUsername: actor.username,
+        }),
+      );
       return NextResponse.json({ passenger }, { status: 201 });
     }
-    const res = respondToAllocation({
-      companyId,
-      allocationId: body.allocationId,
-      action: body.action,
-      newPassengerCount: body.newPassengerCount,
-      reason: body.reason,
-      actorUsername: actor.username,
-    });
+    const res = await withDbMutation(() =>
+      respondToAllocation({
+        companyId,
+        allocationId: body.allocationId,
+        action: body.action,
+        newPassengerCount: body.newPassengerCount,
+        reason: body.reason,
+        actorUsername: actor.username,
+      }),
+    );
     return NextResponse.json(res);
   } catch (err) {
     return jsonError(err);

@@ -66,7 +66,11 @@ export function readState(): RoutePoolState {
   const filePath = getStateFilePath();
   if (fs.existsSync(filePath)) {
     const raw = fs.readFileSync(filePath, 'utf8');
-    return JSON.parse(raw) as RoutePoolState;
+    const parsed = JSON.parse(raw) as RoutePoolState;
+    if (!Array.isArray(parsed.deliveryPartners)) {
+      parsed.deliveryPartners = createSeedState().deliveryPartners;
+    }
+    return parsed;
   }
   if (!process.env.ROUTEPOOL_STATE_FILE) {
     const cached = getMemCache().get(filePath);
@@ -1362,6 +1366,27 @@ export function addPassengerToAllocation(input: {
       createdAt: new Date().toISOString(),
     };
     state.passengers.push(pax);
+    if (
+      !state.deliveryPartners.some(
+        (dp) => dp.riderCode.toLowerCase() === input.riderCode.toLowerCase(),
+      )
+    ) {
+      const demand = state.demands.find((d) => d.id === alloc.demandId);
+      const trip = state.trips.find((t) => t.id === alloc.tripId);
+      state.deliveryPartners.push({
+        id: `delp-${crypto.randomUUID().slice(0, 8)}`,
+        userId: `usr-${crypto.randomUUID().slice(0, 8)}`,
+        companyId: input.companyId,
+        hubId: demand?.hubId ?? null,
+        preferredZoneId: trip?.zoneId ?? null,
+        username: `delp_${input.riderCode.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+        riderCode: input.riderCode,
+        fullName: input.firstName,
+        phone: maskPhoneNumber(input.phone),
+        twoWheelerReg: null,
+        isActive: true,
+      });
+    }
     addAudit(state, {
       companyId: input.companyId,
       actorUsername: input.actorUsername,

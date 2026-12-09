@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { assertJsonSameOrigin, jsonError } from '@/lib/api-response';
 import { assertCompanyActor, getRequestActor } from '@/lib/auth';
 import { submitBaselineCost } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 
 const baselineSchema = z.object({
   zoneId: z.string().nullable().optional(),
@@ -17,16 +18,18 @@ export async function POST(req: NextRequest) {
     assertJsonSameOrigin(req);
     const { actor, companyId } = assertCompanyActor(getRequestActor(req));
     const body = baselineSchema.parse(await req.json());
-    const record = submitBaselineCost({
-      companyId,
-      zoneId: body.zoneId ?? null,
-      periodLabel: body.periodLabel,
-      costPerPassengerPaise: Math.round(body.costPerPassengerInr * 100),
-      costPerTripPaise: null,
-      source: body.source,
-      supportingDocRef: body.supportingDocRef ?? null,
-      actorUsername: actor.username,
-    });
+    const record = await withDbMutation(() =>
+      submitBaselineCost({
+        companyId,
+        zoneId: body.zoneId ?? null,
+        periodLabel: body.periodLabel,
+        costPerPassengerPaise: Math.round(body.costPerPassengerInr * 100),
+        costPerTripPaise: null,
+        source: body.source,
+        supportingDocRef: body.supportingDocRef ?? null,
+        actorUsername: actor.username,
+      }),
+    );
     return NextResponse.json({ baseline: record }, { status: 201 });
   } catch (err) {
     return jsonError(err);

@@ -114,6 +114,20 @@ export interface Driver {
   status: DriverStatus;
 }
 
+export interface DeliveryPartner {
+  id: string;
+  userId: string;
+  companyId: string;
+  hubId: string | null;
+  preferredZoneId: string | null;
+  username: string;
+  riderCode: string;
+  fullName: string;
+  phone: string;
+  twoWheelerReg: string | null;
+  isActive: boolean;
+}
+
 export interface DeliveryDemand {
   id: string;
   companyId: string;
@@ -319,6 +333,7 @@ export interface RoutePoolState {
   vehicleTypes: VehicleType[];
   vehicles: Vehicle[];
   drivers: Driver[];
+  deliveryPartners: DeliveryPartner[];
   demands: DeliveryDemand[];
   trips: Trip[];
   allocations: TripAllocation[];

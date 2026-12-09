@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { assertJsonSameOrigin, jsonError } from '@/lib/api-response';
 import { assertCompanyActor, getRequestActor } from '@/lib/auth';
 import { createCompanyHub } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 
 const hubSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -18,11 +19,13 @@ export async function POST(req: NextRequest) {
     assertJsonSameOrigin(req);
     const { actor, companyId } = assertCompanyActor(getRequestActor(req));
     const body = hubSchema.parse(await req.json());
-    const hub = createCompanyHub({
-      ...body,
-      companyId,
-      actorUsername: actor.username,
-    });
+    const hub = await withDbMutation(() =>
+      createCompanyHub({
+        ...body,
+        companyId,
+        actorUsername: actor.username,
+      }),
+    );
     return NextResponse.json({ hub }, { status: 201 });
   } catch (err) {
     return jsonError(err);

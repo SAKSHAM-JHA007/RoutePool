@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { assertJsonSameOrigin, jsonError } from '@/lib/api-response';
 import { assertSuperAdmin, getRequestActor } from '@/lib/auth';
 import { createDeliveryZone } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 
 const zoneSchema = z.object({
   code: z.string().trim().min(3).max(32),
@@ -18,7 +19,9 @@ export async function POST(req: NextRequest) {
     assertJsonSameOrigin(req);
     const actor = assertSuperAdmin(getRequestActor(req));
     const body = zoneSchema.parse(await req.json());
-    const zone = createDeliveryZone({ ...body, actorUsername: actor.username });
+    const zone = await withDbMutation(() =>
+      createDeliveryZone({ ...body, actorUsername: actor.username }),
+    );
     return NextResponse.json({ zone }, { status: 201 });
   } catch (err) {
     return jsonError(err);

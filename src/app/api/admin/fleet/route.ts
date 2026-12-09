@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { assertJsonSameOrigin, jsonError } from '@/lib/api-response';
 import { assertSuperAdmin, getRequestActor } from '@/lib/auth';
 import { addFleetVehicle } from '@/lib/store';
+import { withDbMutation } from '@/lib/store-db';
 
 const vehicleSchema = z.object({
   vehicleTypeId: z.string().min(1),
@@ -16,7 +17,9 @@ export async function POST(req: NextRequest) {
     assertJsonSameOrigin(req);
     const actor = assertSuperAdmin(getRequestActor(req));
     const body = vehicleSchema.parse(await req.json());
-    const vehicle = addFleetVehicle({ ...body, actorUsername: actor.username });
+    const vehicle = await withDbMutation(() =>
+      addFleetVehicle({ ...body, actorUsername: actor.username }),
+    );
     return NextResponse.json({ vehicle }, { status: 201 });
   } catch (err) {
     return jsonError(err);

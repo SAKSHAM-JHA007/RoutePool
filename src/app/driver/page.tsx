@@ -3,6 +3,7 @@ import { DriverPortalClient } from '@/components/DriverPortalClient';
 import { PortalAccessGate } from '@/components/PortalAccessGate';
 import { getServerActor } from '@/lib/auth';
 import { getDriverOverview } from '@/lib/store';
+import { hydrateStoreFromDb } from '@/lib/store-db';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ export default async function DriverPage() {
     );
   }
 
+  await hydrateStoreFromDb();
   const overview = getDriverOverview(actor.driverId);
 
   return (

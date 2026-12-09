@@ -10,10 +10,12 @@ import {
 } from '@/components/RoutePoolIcons';
 import { PublicRouteFinder } from '@/components/PublicRouteFinder';
 import { getPublicMetrics } from '@/lib/store';
+import { hydrateStoreFromDb } from '@/lib/store-db';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
+  await hydrateStoreFromDb();
   const metrics = getPublicMetrics();
 
   return (

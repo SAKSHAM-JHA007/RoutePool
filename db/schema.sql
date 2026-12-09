@@ -189,6 +189,24 @@ CREATE TABLE drivers (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE delivery_partners (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  hub_id UUID REFERENCES hubs(id) ON DELETE SET NULL,
+  preferred_zone_id UUID REFERENCES delivery_zones(id) ON DELETE SET NULL,
+  rider_code VARCHAR(32) NOT NULL UNIQUE,
+  full_name VARCHAR(120) NOT NULL,
+  phone VARCHAR(24) NOT NULL,
+  two_wheeler_reg VARCHAR(32),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_delivery_partners_company_id ON delivery_partners (company_id);
+CREATE INDEX idx_delivery_partners_hub_id ON delivery_partners (hub_id);
+
 -- ---------------------------------------------------------------------------
 -- Demands & Matching Proposals / Trips
 -- ---------------------------------------------------------------------------

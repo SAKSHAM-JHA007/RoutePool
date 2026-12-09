@@ -3,6 +3,7 @@ import { PartnerPortalClient } from '@/components/PartnerPortalClient';
 import { PortalAccessGate } from '@/components/PortalAccessGate';
 import { getServerActor } from '@/lib/auth';
 import { getPartnerOverview } from '@/lib/store';
+import { hydrateStoreFromDb } from '@/lib/store-db';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ export default async function PartnerPage() {
     );
   }
 
+  await hydrateStoreFromDb();
   const overview = getPartnerOverview(actor.userId);
 
   return (
