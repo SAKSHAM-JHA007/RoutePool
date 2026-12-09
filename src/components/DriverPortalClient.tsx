@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Flag, History, LayoutDashboard, Route } from 'lucide-react';
 import { RoutePoolLogo } from './RoutePoolLogo';
 import { StatusBadge } from './StatusBadge';
+import { CorridorMap } from './CorridorMap';
 import { formatIstTime } from '@/lib/time';
 import type { getDriverOverview } from '@/lib/store';
 
@@ -21,6 +22,47 @@ export function DriverPortalClient({ initial }: { initial: DriverData }) {
 
   const { driver, assignedVehicle, activeTrips, completedTrips } = initial;
   const currentTrip = activeTrips.find((t) => t.id === selectedTripId) ?? activeTrips[0] ?? null;
+  const currentTripMapZones = useMemo(
+    () =>
+      currentTrip?.zoneLat !== null &&
+      currentTrip?.zoneLat !== undefined &&
+      currentTrip.zoneLng !== null &&
+      currentTrip.zoneLng !== undefined
+        ? [
+            {
+              id: currentTrip.zoneId,
+              code: currentTrip.zoneCode,
+              name: currentTrip.zoneName,
+              centroidLat: currentTrip.zoneLat,
+              centroidLng: currentTrip.zoneLng,
+              radiusKm: currentTrip.zoneRadiusKm,
+            },
+          ]
+        : [],
+    [currentTrip],
+  );
+  const currentTripMapTrips = useMemo(
+    () =>
+      currentTrip
+        ? [
+            {
+              id: currentTrip.id,
+              tripCode: currentTrip.tripCode,
+              zoneId: currentTrip.zoneId,
+              status: currentTrip.status,
+              totalPassengers: currentTrip.totalPassengers,
+              totalTwoWheelers: currentTrip.totalTwoWheelers,
+              plannedDistanceKm: currentTrip.plannedDistanceKm,
+              passengerCapacity: currentTrip.vehicleCapacity,
+              twoWheelerCapacity: currentTrip.twoWheelerCapacity,
+              returnPooled: currentTrip.returnPooled,
+              pickupSequence: currentTrip.pickupSequence,
+            },
+          ]
+        : [],
+    [currentTrip],
+  );
+  const noMapHubs = useMemo(() => [], []);
 
   async function driverAction(
     tripId: string,
@@ -161,9 +203,12 @@ export function DriverPortalClient({ initial }: { initial: DriverData }) {
 
                     <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl bg-slate-50 py-3 text-center text-xs">
                       <div>
-                        <p className="text-slate-500">Riders</p>
+                        <p className="text-slate-500">Riders / 2-Wheelers</p>
                         <p className="mt-0.5 font-bold tabular-nums text-slate-900">
                           {currentTrip.totalPassengers} / {currentTrip.vehicleCapacity}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-medium tabular-nums text-slate-600">
+                          {currentTrip.totalTwoWheelers} / {currentTrip.twoWheelerCapacity} racks
                         </p>
                       </div>
                       <div>
@@ -216,6 +261,12 @@ export function DriverPortalClient({ initial }: { initial: DriverData }) {
 
                   {/* Vertical Connected Route Timeline */}
                   <section className="flex flex-col gap-3">
+                    <CorridorMap
+                      compact
+                      zones={currentTripMapZones}
+                      hubs={noMapHubs}
+                      trips={currentTripMapTrips}
+                    />
                     <h2 className="text-sm font-bold text-slate-900">Pickup &amp; Drop Manifest</h2>
                     <div className="relative flex flex-col gap-4 pl-6">
                       <span

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Download,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { RoutePoolLogo } from './RoutePoolLogo';
 import { StatusBadge } from './StatusBadge';
+import { CorridorMap } from './CorridorMap';
 import { formatInrFromPaise, formatIstTime, todayIstDateString } from '@/lib/time';
 import type { getCompanyOverview } from '@/lib/store';
 import { downloadCsvFile } from '@/lib/utils';
@@ -58,6 +59,20 @@ export function CompanyPortalClient({ initial }: { initial: CompanyData }) {
   const zoneById = new Map(zones.map((z) => [z.id, z]));
   const activeHubId = hubs.some((h) => h.id === demHubId) ? demHubId : (hubs[0]?.id ?? '');
   const activeZoneId = zones.some((z) => z.id === demZoneId) ? demZoneId : (zones[0]?.id ?? '');
+  const mapZones = useMemo(
+    () =>
+      zones.map((zone) => ({
+        id: zone.id,
+        code: zone.code,
+        name: zone.name,
+        centroidLat: zone.centroidLat,
+        centroidLng: zone.centroidLng,
+        radiusKm: zone.radiusKm,
+        standardDwellMins: zone.standardDwellMins,
+      })),
+    [zones],
+  );
+  const mapTrips = useMemo(() => [], []);
 
   async function apiCall(
     url: string,
@@ -231,7 +246,7 @@ export function CompanyPortalClient({ initial }: { initial: CompanyData }) {
           <div key={tab} className="rp-panel-enter flex flex-col gap-8">
             {tab === 'overview' && (
               <>
-                <section className="grid grid-cols-2 divide-y divide-slate-200 border-b border-slate-200 pb-6 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                <section className="grid grid-cols-2 divide-y divide-slate-200 border-b border-slate-200 pb-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:grid-cols-6">
                   <div className="py-2 pr-4">
                     <p className="text-xs font-medium text-slate-500">Registered Hubs</p>
                     <p className="mt-1.5 text-3xl font-extrabold tabular-nums text-primary">
@@ -272,6 +287,25 @@ export function CompanyPortalClient({ initial }: { initial: CompanyData }) {
                         </span>
                       )}
                     </div>
+                  </div>
+                  <div className="py-2 sm:px-6">
+                    <p className="text-xs font-medium text-slate-500">Solo Vehicles Removed</p>
+                    <p className="mt-1.5 text-3xl font-extrabold tabular-nums text-primary">
+                      {kpis.soloVehiclesRemoved}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Your confirmed pooled riders minus shared shuttles
+                    </p>
+                  </div>
+                  <div className="py-2 sm:pl-6">
+                    <p className="text-xs font-medium text-slate-500">Est. CO₂ Saved (kg)</p>
+                    <p className="mt-1.5 text-3xl font-extrabold tabular-nums text-primary">
+                      {kpis.estimatedCo2SavedKg.toFixed(1)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Rack bikes × trip km × 0.057 + other removed vehicles × trip km × 0.192 kg
+                      CO₂; one way, excluding shuttle emissions.
+                    </p>
                   </div>
                 </section>
 
@@ -388,6 +422,9 @@ export function CompanyPortalClient({ initial }: { initial: CompanyData }) {
 
             {tab === 'hubs' && (
               <section className="grid gap-10 lg:grid-cols-2">
+                <div className="lg:col-span-2">
+                  <CorridorMap compact zones={mapZones} hubs={hubs} trips={mapTrips} />
+                </div>
                 <div>
                   <h2 className="mb-4 text-base font-bold text-slate-900">
                     Register Company Pickup Hub
